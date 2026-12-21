@@ -34,7 +34,6 @@ jobs:
       - run: npx --yes @fission-ai/openspec@2.4.1 validate --all --strict
         env:
           OPENSPEC_TELEMETRY: '0'
-      - run: node --test .github/scripts/review.test.mjs
       - run: pnpm --dir frontend generate
       - run: go generate ./... && go mod tidy -diff
         working-directory: backend
@@ -43,18 +42,12 @@ jobs:
           git diff --exit-code
           test -z "$(git ls-files --others --exclude-standard -- frontend/src backend/internal)"
       - run: pnpm --dir frontend lint
-      - run: pnpm --dir frontend test
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.16.0
           working-directory: backend
-      - name: Go tests and coverage
+      - run: go vet ./...
         working-directory: backend
-        run: |
-          go vet ./...
-          go test -race -coverprofile=coverage.out ./...
-          go tool cover -func=coverage.out
-          awk 'NR>1 && !/\/cmd\/api\/main.go:|\.gen\.go:/ {seen++; if ($3==0) {print "Uncovered:", $0; bad=1}} END {exit (!seen || bad)}' coverage.out
   build:
     needs: checkers
     runs-on: ubuntu-latest
@@ -75,11 +68,46 @@ jobs:
       - run: go build -o bin/api ./cmd/api
         working-directory: backend
       - run: pnpm --dir frontend build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 1
+  tests:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - run: npm install --global pnpm@12.30.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: node --test .github/scripts/review.test.mjs
+      - run: pnpm --dir frontend test
+      - name: Go tests and coverage
+        working-directory: backend
+        run: |
+          go test -race -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out
+          awk 'NR>1 && !/\/cmd\/api\/main.go:|\.gen\.go:/ {seen++; if ($3==0) {print "Uncovered:", $0; bad=1}} END {exit (!seen || bad)}' coverage.out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend-dist
+          path: frontend/dist
       - run: pnpm --dir frontend exec playwright install --with-deps chromium --only-shell
       - run: pnpm --dir frontend e2e
   review:
     if: always()
-    needs: [checkers, build]
+    needs: [checkers, build, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
