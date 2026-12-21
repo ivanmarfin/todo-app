@@ -9,5 +9,8 @@
 ### New Capabilities
 - `bot-review`: создание PR и проверка ревью владельца.
 
+### Modified Capabilities
+- `foundation`: заменить сценарии команд в комментариях стандартным ревью.
+
 ## Impact
 GitHub Actions, правила main, README и инструкции агентам. Код приложения не затронут.

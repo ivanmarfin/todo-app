@@ -33,6 +33,15 @@ jobs:
               body: lines.join('\n').trim() || 'Изменения из ветки ' + branch
             })
             core.info('Opened PR #' + pr.number)
-            await pulls.requestReviewers({
-              ...context.repo, pull_number: pr.number, reviewers: ['ivanmarfin']
-            })
+            const params = { ...context.repo, pull_number: pr.number }
+            const alreadyRequested = async () => {
+              const { data } = await pulls.listRequestedReviewers(params)
+              return data.users.some(user => user.login === 'ivanmarfin')
+            }
+            if (await alreadyRequested()) return
+            try {
+              await pulls.requestReviewers({ ...params, reviewers: ['ivanmarfin'] })
+            } catch (error) {
+              // CODEOWNERS may have assigned the owner between the two requests.
+              if (error.status !== 422 || !(await alreadyRequested())) throw error
+            }
