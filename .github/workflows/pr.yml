@@ -3,8 +3,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, edited]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
 
 permissions:
   contents: read
@@ -108,6 +106,11 @@ jobs:
   review:
     if: always()
     needs: [checkers, build, tests]
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -118,10 +121,16 @@ jobs:
         with:
           script: |
             const { approved } = await import(process.cwd() + '/.github/scripts/review.mjs')
-            const pr = context.payload.pull_request
-            const reviews = await github.paginate(github.rest.pulls.listReviews, {
-              ...context.repo, pull_number: pr.number, per_page: 100
+            const number = context.payload.pull_request.number
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              ...context.repo, run_id: context.runId
             })
-            if (!approved(reviews, pr.head.sha)) {
-              core.setFailed('Required: approval by @ivanmarfin for ' + pr.head.sha)
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo, issue_number: number, per_page: 100
+            })
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo, pull_number: number
+            })
+            if (!approved(comments, run, pr.head.sha)) {
+              core.setFailed('Waiting for /approve from @ivanmarfin for ' + pr.head.sha)
             }

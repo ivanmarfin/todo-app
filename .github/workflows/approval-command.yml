@@ -1,0 +1,61 @@
+name: Refresh PR approval
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: approval-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event.issue.pull_request && github.event.comment.user.id == 46702453
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the default branch workflow receives actions:write. Never check
+      # out PR files or interpolate comment text into executable code here.
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { issue, comment, changes } = context.payload
+            const commands = ['/approve', '/revoke']
+            if (![comment.body, changes?.body?.from].some(body => commands.includes(body?.trim()))) return
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo, pull_number: issue.number
+            })
+            if (pr.state !== 'open' || pr.base.ref !== 'main') return
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: 'pr.yml', event: 'pull_request',
+              head_sha: pr.head.sha, per_page: 100
+            })
+            const run = data.workflow_runs.find(r =>
+              r.pull_requests.some(p => p.number === pr.number) ||
+              (!r.pull_requests.length && r.head_repository?.id === pr.head.repo?.id &&
+                r.head_branch === pr.head.ref)
+            )
+            if (!run) return core.setFailed('No PR workflow found for ' + pr.head.sha)
+            // A queued review will read the comments itself. If it is already
+            // running, wait for it to finish before requesting a fresh check.
+            for (let attempt = 0; attempt < 24; attempt++) {
+              const { data: jobs } = await github.rest.actions.listJobsForWorkflowRun({
+                ...context.repo, run_id: run.id, filter: 'latest'
+              })
+              const job = jobs.jobs.find(j => j.name === 'review')
+              if (!job || job.status === 'queued' || job.status === 'waiting') return
+              const { data: current } = await github.rest.actions.getWorkflowRun({
+                ...context.repo, run_id: run.id
+              })
+              if (current.status === 'completed') {
+                await github.request('POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun', {
+                  ...context.repo, job_id: job.id
+                })
+                return
+              }
+              await new Promise(resolve => setTimeout(resolve, 10000))
+            }
+            core.setFailed('Review is still running. Retry this workflow.')
