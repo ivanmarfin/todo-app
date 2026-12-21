@@ -13,7 +13,7 @@ tasks:
   lint:
     cmds: [pnpm --dir frontend lint, go -C backend vet ./..., 'cd backend && golangci-lint run ./...', openspec validate --all --strict]
   test:
-    cmds: [node --test .github/scripts/review.test.mjs, go -C backend test -cover ./..., pnpm --dir frontend test]
+    cmds: [node --test .github/scripts/review.test.mjs .github/scripts/open-pr.test.mjs, go -C backend test -cover ./..., pnpm --dir frontend test]
   build:
     cmds: [go -C backend build -o bin/api ./cmd/api, pnpm --dir frontend build]
   e2e:

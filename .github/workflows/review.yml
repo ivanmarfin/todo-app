@@ -1,0 +1,34 @@
+name: Owner approval
+on:
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: owner-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { approved } = await import(process.cwd() + '/.github/scripts/review.mjs')
+            const params = { ...context.repo, pull_number: context.payload.pull_request.number }
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              ...params, per_page: 100
+            })
+            const { data: pr } = await github.rest.pulls.get(params)
+            if (pr.head.sha !== context.payload.pull_request.head.sha ||
+                !approved(reviews, pr.head.sha)) {
+              core.setFailed('Expected an approval from @ivanmarfin for ' + pr.head.sha)
+            }
