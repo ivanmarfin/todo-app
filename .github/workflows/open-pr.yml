@@ -1,0 +1,38 @@
+name: Open bot PR
+on:
+  push:
+    branches: ['codex/**']
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: open-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    if: github.repository == 'ivanmarfin/todo-app' && github.actor == 'ivanmarfin' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { pulls } = github.rest
+            const branch = context.ref.slice('refs/heads/'.length)
+            const base = 'main'
+            const { data } = await pulls.list({
+              ...context.repo, head: context.repo.owner + ':' + branch, base, state: 'open'
+            })
+            if (data.length) return core.info('Existing PR #' + data[0].number)
+            const [subject, ...lines] = context.payload.head_commit.message.split('\n')
+            const { data: pr } = await pulls.create({
+              ...context.repo, base, head: branch, title: subject.slice(0, 200) || branch,
+              body: lines.join('\n').trim() || 'Изменения из ветки ' + branch
+            })
+            core.info('Opened PR #' + pr.number)
+            await pulls.requestReviewers({
+              ...context.repo, pull_number: pr.number, reviewers: ['ivanmarfin']
+            })

@@ -89,7 +89,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: pnpm --dir frontend install --frozen-lockfile
-      - run: node --test .github/scripts/review.test.mjs
+      - run: node --test .github/scripts/review.test.mjs .github/scripts/open-pr.test.mjs
       - run: pnpm --dir frontend test
       - name: Go tests and coverage
         working-directory: backend
@@ -103,34 +103,3 @@ jobs:
           path: frontend/dist
       - run: pnpm --dir frontend exec playwright install --with-deps chromium --only-shell
       - run: pnpm --dir frontend e2e
-  review:
-    if: always()
-    needs: [checkers, build, tests]
-    permissions:
-      actions: read
-      contents: read
-      issues: read
-      pull-requests: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const { approved } = await import(process.cwd() + '/.github/scripts/review.mjs')
-            const number = context.payload.pull_request.number
-            const { data: run } = await github.rest.actions.getWorkflowRun({
-              ...context.repo, run_id: context.runId
-            })
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              ...context.repo, issue_number: number, per_page: 100
-            })
-            const { data: pr } = await github.rest.pulls.get({
-              ...context.repo, pull_number: number
-            })
-            if (!approved(comments, run, pr.head.sha)) {
-              core.setFailed('Waiting for /approve from @ivanmarfin for ' + pr.head.sha)
-            }
