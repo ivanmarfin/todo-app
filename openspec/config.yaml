@@ -7,6 +7,7 @@ context: |
   Follow AGENTS.md. React + TypeScript SPA, Go + Chi API, PostgreSQL + Bun.
   SDD first. Use strict test-first Red, Green, Refactor for every scenario.
   Document acceptance tests, boundary conditions and API changes before coding.
+skillsScope: project
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
