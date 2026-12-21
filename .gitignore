@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+backend/bin/
+backend/tmp/
+backend/coverage.out
+*.exe
+*.log
+.DS_Store
+.idea/
+.vscode/
