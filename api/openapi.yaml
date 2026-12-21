@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Todo API
+  version: 0.1.0
+paths:
+  /healthz:
+    get:
+      operationId: health
+      responses:
+        '200':
+          description: HTTP server is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]

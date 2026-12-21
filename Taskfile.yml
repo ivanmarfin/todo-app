@@ -1,0 +1,25 @@
+version: '3'
+tasks:
+  setup:
+    cmds: [pnpm --dir frontend install --frozen-lockfile, go -C backend mod download, pnpm --dir frontend exec playwright install chromium --only-shell]
+  dev:
+    deps: [frontend, backend]
+  frontend:
+    cmd: pnpm --dir frontend dev
+  backend:
+    cmd: go -C backend run ./cmd/api
+  generate:
+    cmds: [go -C backend generate ./..., pnpm --dir frontend generate]
+  lint:
+    cmds: [pnpm --dir frontend lint, go -C backend vet ./..., 'cd backend && golangci-lint run ./...', openspec validate --all --strict]
+  test:
+    cmds: [node --test .github/scripts/review.test.mjs, go -C backend test -cover ./..., pnpm --dir frontend test]
+  build:
+    cmds: [go -C backend build -o bin/api ./cmd/api, pnpm --dir frontend build]
+  e2e:
+    deps: [build]
+    cmd: pnpm --dir frontend e2e
+  db:up:
+    cmd: docker compose up -d --wait db
+  db:down:
+    cmd: docker compose down
