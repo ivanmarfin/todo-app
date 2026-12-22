@@ -1,7 +1,7 @@
 version: '3'
 tasks:
   setup:
-    cmds: [pnpm --dir frontend install --frozen-lockfile, go -C backend mod download, pnpm --dir frontend exec playwright install chromium --only-shell]
+    cmds: [pnpm --dir frontend install --frozen-lockfile, go -C backend mod download]
   dev:
     deps: [frontend, backend]
   frontend:
@@ -16,9 +16,12 @@ tasks:
     cmds: [node --test .github/scripts/review.test.mjs .github/scripts/open-pr.test.mjs, go -C backend test -cover ./..., pnpm --dir frontend test]
   build:
     cmds: [go -C backend build -o bin/api ./cmd/api, pnpm --dir frontend build]
-  e2e:
-    deps: [build]
-    cmd: pnpm --dir frontend e2e
+  test:backend:
+    desc: Запустить юнит-тесты Go по имени
+    cmd: go -C backend test ./... -run '{{.CLI_ARGS | default "."}}'
+  test:frontend:
+    desc: Запустить юнит-тесты Vitest по файлу
+    cmd: pnpm --dir frontend exec vitest run {{.CLI_ARGS}}
   db:up:
     cmd: docker compose up -d --wait db
   db:down:

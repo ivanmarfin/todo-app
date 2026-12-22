@@ -6,6 +6,7 @@ context: |
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
   Follow AGENTS.md. React + TypeScript SPA, Go + Chi API, PostgreSQL + Bun.
   SDD first. Use strict test-first Red, Green, Refactor for every scenario.
+  Unit tests only (Go and Vitest). Never start a database, browser, containers or external API in tests.
   Document acceptance tests, boundary conditions and API changes before coding.
 skillsScope: project
 

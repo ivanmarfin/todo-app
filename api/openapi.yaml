@@ -13,8 +13,230 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /auth/register:
+    post:
+      operationId: register
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: Пользователь и сеанс созданы
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/SetSession'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/login:
+    post:
+      operationId: login
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Создан отдельный сеанс
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/SetSession'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/me:
+    get:
+      operationId: me
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Текущий пользователь без продления сеанса
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/logout:
+    post:
+      operationId: logout
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      security:
+        - session: []
+        - {}
+      responses:
+        '204':
+          description: Выход выполнен, даже если сеанс отсутствовал
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/ClearSession'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+      description: Подписанный JWT с фиксированным сроком семь суток
+  parameters:
+    Origin:
+      in: header
+      name: Origin
+      required: true
+      description: Должен совпадать с настроенным источником приложения
+      schema:
+        type: string
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        enum: [no-store]
+    SetSession:
+      required: true
+      schema:
+        type: string
+      example: '__Host-session=<JWT>; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax'
+    ClearSession:
+      required: true
+      schema:
+        type: string
+      example: '__Host-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'
+  responses:
+    InvalidInput:
+      description: Некорректный запрос, для ошибки поля возвращается его имя без значения
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    InvalidCredentials:
+      description: Неверный логин или пароль
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    Unauthorized:
+      description: Сеанс не подтверждён
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    Forbidden:
+      description: Отсутствует или запрещён Origin
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    Conflict:
+      description: Логин занят
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    Unavailable:
+      description: База данных недоступна, cookie не изменяется
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
   schemas:
+    Credentials:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_]+$'
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: Длина в кодовых точках Unicode, пробелы и регистр сохраняются
+          minLength: 15
+          maxLength: 128
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, login]
+      properties:
+        id:
+          type: string
+          format: uuid
+        login:
+          type: string
+          pattern: '^[a-z0-9_]{3,32}$'
+    AuthError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        field:
+          type: string
+          enum: [login, password]
     Health:
       type: object
       required: [status]
