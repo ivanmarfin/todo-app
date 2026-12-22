@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwind()],
+  server: {
+    proxy: { "/auth": process.env.API_TARGET ?? "http://127.0.0.1:8080" },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.tsx", "src/**/*.test.ts"],

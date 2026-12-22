@@ -1,5 +1,5 @@
 {
   "entry": ["src/main.tsx"],
-  "project": ["src/**/*.{ts,tsx,css}", "tests/**/*.ts", "*.ts"],
+  "project": ["src/**/*.{ts,tsx,css}", "*.ts"],
   "ignore": ["src/shared/api/generated/**"]
 }
